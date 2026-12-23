@@ -260,3 +260,73 @@
     gap: 20px;
   }
 }
+
+
+/* ---------- book this parking (price check) ---------- */
+.pd-book {
+  margin-top: 20px;
+}
+.pd-book-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.pd-book-vehicle {
+  max-width: 220px;
+  margin-bottom: 12px;
+}
+.pd-book-vehicle,
+.pd-book-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #6b7280;
+}
+.pd-book-vehicle select,
+.pd-book-fields input,
+.pd-book-fields select {
+  font: inherit;
+  font-size: 15px;
+  color: #1a1a2e;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.pd-book-note {
+  font-size: 12px;
+  color: #6b7280;
+  margin: 6px 0 12px;
+}
+.pd-book-error {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #b91c1c;
+}
+.pd-book-full {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #575b63;
+}
+.pd-book-quote {
+  margin-top: 14px;
+}
+.pd-book-amount {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1a1a2e;
+}
+.pd-book-login {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .pd-book-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -18,6 +18,7 @@ import {
 } from "../../../lib/parking/publicParkingDetails";
 import "../../../css/parking.css";
 import "../../../css/parking-details.css";
+import BookingQuote from "./BookingQuote";
 
 function formatRate(value) {
   return `₹${Number(value).toLocaleString("en-IN", {
@@ -151,6 +152,8 @@ function ParkingDetails({ details }) {
           )}
         </section>
       </div>
+
+      <BookingQuote locationId={details.id} />
     </article>
   );
 }
