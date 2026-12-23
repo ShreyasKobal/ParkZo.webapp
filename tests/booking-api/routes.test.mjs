@@ -69,7 +69,8 @@ test("SECRET HANDLING: SUPABASE_SECRET_KEY is referenced only by the server clie
       if (!/\.(js|mjs|jsx|ts|tsx|json|html|css)$/.test(e.name)) continue;
       if (full.includes(`${path.sep}tests${path.sep}`)) continue;
       const text = fs.readFileSync(full, "utf8");
-      if (/SUPABASE_SECRET_KEY|service_role/i.test(text)) hits.push(path.relative(ROOT, full));
+      // Always "/" separators, so the comparison below also works on Windows.
+      if (/SUPABASE_SECRET_KEY|service_role/i.test(text)) hits.push(path.relative(ROOT, full).split(path.sep).join("/"));
       assert.ok(!/NEXT_PUBLIC_[A-Z_]*(SECRET|SERVICE)/i.test(text), `${full} exposes a NEXT_PUBLIC secret`);
     }
   };
@@ -103,7 +104,7 @@ test("the legacy booking pages and parking_bookings are not referenced by the ne
 
 test("SERVER-ONLY GUARD: serverClients.js imports 'server-only' before anything else", () => {
   const text = fs.readFileSync(path.join(ROOT, "lib/booking/serverClients.js"), "utf8");
-  const imports = text.split("\n").filter((l) => /^import\s/.test(l));
+  const imports = text.split(/\r?\n/).filter((l) => /^import\s/.test(l)); // LF or CRLF
   assert.equal(imports[0], 'import "server-only";');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.ok(pkg.dependencies["server-only"], "server-only must be a dependency");
@@ -127,7 +128,7 @@ test("SERVER-ONLY GUARD is live: outside a server context the module refuses to 
 test(".env.local.example: exactly the three keys, placeholders only, secret not public", () => {
   const text = fs.readFileSync(path.join(ROOT, ".env.local.example"), "utf8");
   const entries = Object.fromEntries(
-    text.split("\n").filter((l) => /^[A-Z_]+=/.test(l)).map((l) => l.split(/=(.*)/s).slice(0, 2))
+    text.split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => l.split(/=(.*)/s).slice(0, 2)) // LF or CRLF
   );
   assert.deepEqual(Object.keys(entries).sort(), [
     "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY",
