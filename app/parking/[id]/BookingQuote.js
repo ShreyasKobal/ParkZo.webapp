@@ -11,13 +11,19 @@ import {
   formatAmount,
   formatDuration,
   getAccessToken,
+  loggedOutAction,
   requestQuote,
   todayIst,
 } from "../../../lib/booking/quoteClient";
 
 // "Book this parking": asks the server for a price and availability.
 // It does NOT book, hold a slot or take payment (those come later).
-export default function BookingQuote({ locationId }) {
+export default function BookingQuote({
+  locationId,
+  availability,
+  returnTo,
+  heading = "Book this parking",
+}) {
   const { user, loading: authLoading } = useAuth();
   const [form, setForm] = useState(null); // set after mount (time-dependent)
   const [status, setStatus] = useState("idle"); // idle | loading | done | error
@@ -97,79 +103,103 @@ export default function BookingQuote({ locationId }) {
     }
   }
 
+  // After login, come back to exactly where the visitor was.
   const loginHref = `/login?next=${encodeURIComponent(
-    `/parking/${locationId}`
+    returnTo || `/parking/${locationId}`
   )}`;
 
+  const action = loggedOutAction(availability.state, availability.available);
+
   return (
-    <section className="pd-card pd-book" aria-labelledby="pd-book-title">
-      <h2 id="pd-book-title">Book this parking</h2>
+    <section className="pd-book" aria-labelledby="pd-book-title">
+      <h2 id="pd-book-title">{heading}</h2>
+
+      <AvailabilityBox availability={availability} />
 
       {authLoading || !form ? (
         <p className="pd-muted">Loading…</p>
       ) : !user ? (
-        <div className="pd-book-login">
-          <p className="pd-muted">Log in to check the price for your time.</p>
-          <Link href={loginHref} className="btn btn-primary">
-            Log in to book
-          </Link>
+        <div className={`pd-book-login ${action.kind}`}>
+          <p className="pd-book-login-note">{action.note}</p>
+          {action.label ? (
+            <Link href={loginHref} className="pd-btn">
+              {action.label}
+            </Link>
+          ) : (
+            <Link href={loginHref} className="pd-book-later">
+              Planning ahead? Log in to check another time.
+            </Link>
+          )}
         </div>
       ) : (
         <form className="pd-book-form" onSubmit={handleCheck} noValidate>
-          <label className="pd-book-vehicle">
-            Vehicle
-            <select
-              value={form.vehicle}
-              onChange={(e) => update("vehicle", e.target.value)}
-            >
-              <option value="4_wheeler">4-wheeler</option>
-              <option value="2_wheeler">2-wheeler</option>
-            </select>
-          </label>
-          <div className="pd-book-fields">
-            <label>
-              Start date
-              <input
-                type="date"
-                value={form.startDate}
-                min={todayIst()}
-                onChange={(e) => update("startDate", e.target.value)}
-              />
-            </label>
-            <label>
-              Start time
-              <input
-                type="time"
-                value={form.startTime}
-                onChange={(e) => update("startTime", e.target.value)}
-              />
-            </label>
-            <label>
-              End date
-              <input
-                type="date"
-                value={form.endDate}
-                min={form.startDate || todayIst()}
-                onChange={(e) => update("endDate", e.target.value)}
-              />
-            </label>
-            <label>
-              End time
-              <input
-                type="time"
-                value={form.endTime}
-                onChange={(e) => update("endTime", e.target.value)}
-              />
-            </label>
+          {availability.state === "full" && (
+            <p className="pd-book-banner">
+              Full right now. You can still check a later time.
+            </p>
+          )}
+          <div
+            className="pd-seg"
+            role="radiogroup"
+            aria-label="Vehicle"
+          >
+            {[
+              ["4_wheeler", "4-wheeler", "fa-car"],
+              ["2_wheeler", "2-wheeler", "fa-motorcycle"],
+            ].map(([value, label, icon]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={form.vehicle === value}
+                className={form.vehicle === value ? "on" : ""}
+                onClick={() => update("vehicle", value)}
+              >
+                <i className={`fa-solid ${icon}`} aria-hidden="true"></i>{" "}
+                {label}
+              </button>
+            ))}
           </div>
+
+          <fieldset className="pd-when">
+            <legend>From</legend>
+            <input
+              type="date"
+              aria-label="Start date"
+              value={form.startDate}
+              min={todayIst()}
+              onChange={(e) => update("startDate", e.target.value)}
+            />
+            <input
+              type="time"
+              aria-label="Start time"
+              value={form.startTime}
+              onChange={(e) => update("startTime", e.target.value)}
+            />
+          </fieldset>
+          <fieldset className="pd-when">
+            <legend>Until</legend>
+            <input
+              type="date"
+              aria-label="End date"
+              value={form.endDate}
+              min={form.startDate || todayIst()}
+              onChange={(e) => update("endDate", e.target.value)}
+            />
+            <input
+              type="time"
+              aria-label="End time"
+              value={form.endTime}
+              onChange={(e) => update("endTime", e.target.value)}
+            />
+          </fieldset>
           <p className="pd-book-note">
-            Times are India time (IST). Minimum 1 hour. Billed in 30-minute
-            blocks.
+            India time (IST). Minimum 1 hour.
           </p>
 
           <button
             type="submit"
-            className="btn btn-primary"
+            className="pd-btn"
             disabled={status === "loading"}
           >
             {status === "loading" ? "Checking…" : "Check price"}
@@ -188,6 +218,24 @@ export default function BookingQuote({ locationId }) {
         </form>
       )}
     </section>
+  );
+}
+
+function AvailabilityBox({ availability }) {
+  if (availability.state === "unset") {
+    return <p className="pd-avail pd-unset">{availability.label}</p>;
+  }
+  return (
+    <div className={`pd-avail ${availability.state}`}>
+      <div className="pd-avail-row">
+        <span className="status">{availability.label}</span>
+        <span className="pd-avail-slots">{availability.text}</span>
+      </div>
+      <div className="pd-avail-bar">
+        <div style={{ width: `${availability.percentUsed}%` }}></div>
+      </div>
+      <p className="pd-avail-note">Right now through the next hour.</p>
+    </div>
   );
 }
 

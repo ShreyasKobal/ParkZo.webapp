@@ -56,70 +56,54 @@ function ParkingDetails({ details }) {
   const hours = buildHoursView(details);
 
   return (
-    <article>
-      {/* Neutral placeholder: no Storage bucket exists yet, so no image files. */}
-      <div className="pd-photo">
-        <div className="parking-photo-placeholder" aria-hidden="true">
-          <span>P</span>
+    <article className="pd-layout">
+      <div className="pd-main">
+        {/* Neutral placeholder: no Storage bucket exists yet, so no image files. */}
+        <div className="pd-photo">
+          <div className="parking-photo-placeholder" aria-hidden="true">
+            <span>P</span>
+          </div>
+          <p className="pd-photo-note">{photoNotice(details.photoCount)}</p>
         </div>
-        <p className="pd-photo-note">{photoNotice(details.photoCount)}</p>
-      </div>
 
-      <h1 className="pd-title">{details.name}</h1>
-      <p className="pd-address">{formatFullAddress(details)}</p>
-      {details.description && (
-        <p className="pd-description">{details.description}</p>
-      )}
+        <header className="pd-head">
+          <h1 className="pd-title">{details.name}</h1>
+          <p className="pd-address">
+            <i className="fa-solid fa-location-dot" aria-hidden="true"></i>{" "}
+            {formatFullAddress(details)}
+          </p>
+          {details.description && (
+            <p className="pd-description">{details.description}</p>
+          )}
+        </header>
 
-      <div className="pd-grid">
-        <section className="pd-card" aria-labelledby="pd-rates-title">
+        <section className="pd-section" aria-labelledby="pd-rates-title">
           <h2 id="pd-rates-title">Pricing</h2>
           <dl className="pd-rates">
-            <div>
-              <dt>2-wheeler</dt>
-              <dd>{formatRate(details.rate2w)} / hr</dd>
+            <div className="pd-rate">
+              <dt>
+                <i className="fa-solid fa-motorcycle" aria-hidden="true"></i>{" "}
+                2-wheeler
+              </dt>
+              <dd>
+                {formatRate(details.rate2w)}
+                <span>/hr</span>
+              </dd>
             </div>
-            <div>
-              <dt>4-wheeler</dt>
-              <dd>{formatRate(details.rate4w)} / hr</dd>
+            <div className="pd-rate">
+              <dt>
+                <i className="fa-solid fa-car" aria-hidden="true"></i> 4-wheeler
+              </dt>
+              <dd>
+                {formatRate(details.rate4w)}
+                <span>/hr</span>
+              </dd>
             </div>
           </dl>
+          <p className="pd-section-note">Billed in 30-minute blocks.</p>
         </section>
 
-        <section
-          className={`pd-card pd-avail ${state}`}
-          aria-labelledby="pd-avail-title"
-        >
-          <h2 id="pd-avail-title">Availability</h2>
-          {state === "unset" ? (
-            <p className="pd-unset">{STATE_LABEL.unset}</p>
-          ) : (
-            <>
-              <div className="pd-avail-row">
-                <span className="status">{STATE_LABEL[state]}</span>
-                <span className="pd-avail-slots">
-                  {slotsText(details.availableSlots, details.totalSlots)}
-                </span>
-              </div>
-              <div className="progress">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${percentUsed(
-                      details.availableSlots,
-                      details.totalSlots
-                    )}%`,
-                  }}
-                ></div>
-              </div>
-              <p className="pd-avail-note">
-                Right now through the next hour.
-              </p>
-            </>
-          )}
-        </section>
-
-        <section className="pd-card" aria-labelledby="pd-amenities-title">
+        <section className="pd-section" aria-labelledby="pd-amenities-title">
           <h2 id="pd-amenities-title">Amenities</h2>
           {details.amenities.length === 0 ? (
             <p className="pd-muted">No amenities listed.</p>
@@ -134,7 +118,7 @@ function ParkingDetails({ details }) {
           )}
         </section>
 
-        <section className="pd-card" aria-labelledby="pd-hours-title">
+        <section className="pd-section" aria-labelledby="pd-hours-title">
           <h2 id="pd-hours-title">Operating hours</h2>
           {hours.kind === "24/7" && <p className="pd-open24">Open 24/7</p>}
           {hours.kind === "none" && (
@@ -153,7 +137,21 @@ function ParkingDetails({ details }) {
         </section>
       </div>
 
-      <BookingQuote locationId={details.id} />
+      <aside className="pd-side">
+        <BookingQuote
+          locationId={details.id}
+          availability={{
+            state,
+            label: STATE_LABEL[state],
+            text: slotsText(details.availableSlots, details.totalSlots),
+            available: details.availableSlots,
+            percentUsed: percentUsed(
+              details.availableSlots,
+              details.totalSlots
+            ),
+          }}
+        />
+      </aside>
     </article>
   );
 }

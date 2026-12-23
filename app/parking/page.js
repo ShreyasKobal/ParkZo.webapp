@@ -1,73 +1,158 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "../../components/Navbar";
 import { usePublicParking } from "../../lib/parking/usePublicParking";
+import { useAuth } from "../../lib/auth/useAuth";
 import {
   STATE_LABEL,
   formatAddress,
-  formatRates,
   getAvailabilityState,
   percentUsed,
   slotsText,
 } from "../../lib/parking/publicParking";
+import { formatAmount, listCta } from "../../lib/booking/quoteClient";
+import BookingQuote from "./[id]/BookingQuote";
 import "../../css/parking.css";
+import "../../css/parking-details.css";
+import "../../css/parking-list.css";
 
 const RESULT_LIMIT = 100; // the database function clamps to 100
 const SEARCH_DEBOUNCE_MS = 300;
 
-function ParkingCard({ location }) {
+function availabilityOf(location) {
   const state = getAvailabilityState(
     location.availableSlots,
     location.totalSlots
   );
+  return {
+    state,
+    label: STATE_LABEL[state],
+    text: slotsText(location.availableSlots, location.totalSlots),
+    available: location.availableSlots,
+    percentUsed: percentUsed(location.availableSlots, location.totalSlots),
+  };
+}
+
+function ParkingCard({ location, onBook }) {
+  const availability = availabilityOf(location);
+  const { state } = availability;
+  const cta = listCta(state);
 
   return (
-    <Link
-      href={`/parking/${location.id}`}
-      className={`parking-card parking-card-link ${state}`}
-    >
-      <div className="parking-photo-placeholder" aria-hidden="true">
-        <span>P</span>
-      </div>
-      <div className="parking-card-body">
-        <h2 className="parking-card-name">{location.name}</h2>
-        <p className="parking-card-address">{formatAddress(location)}</p>
-        {location.description && (
-          <p className="parking-card-desc">{location.description}</p>
-        )}
-        <p className="parking-card-rates">{formatRates(location)}</p>
-        {location.is24x7 && <span className="parking-card-tag">Open 24/7</span>}
-
-        <div className="parking-card-avail">
-          {state === "unset" ? (
-            <p className="parking-card-unset">{STATE_LABEL.unset}</p>
-          ) : (
-            <>
-              <div className="parking-card-avail-row">
-                <span className="status">{STATE_LABEL[state]}</span>
-                <span className="parking-card-slots">
-                  {slotsText(location.availableSlots, location.totalSlots)}
-                </span>
-              </div>
-              <div className="progress">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${percentUsed(
-                      location.availableSlots,
-                      location.totalSlots
-                    )}%`,
-                  }}
-                ></div>
-              </div>
-            </>
-          )}
+    <li className={`pl-card ${state}`}>
+      <div className="pl-top">
+        <div className="pl-info">
+          <h2 className="pl-name">
+            <Link href={`/parking/${location.id}`}>{location.name}</Link>
+          </h2>
+          <p className="pl-addr">{formatAddress(location)}</p>
         </div>
+        {state !== "unset" && (
+          <div className="pl-status">
+            <span className="status">{availability.label}</span>
+            <span className="pl-slots">{availability.text}</span>
+          </div>
+        )}
       </div>
-    </Link>
+
+      <ul className="pl-rates" aria-label="Prices per hour">
+        <li>
+          <i className="fa-solid fa-car" aria-hidden="true"></i>
+          <span>4-wheeler</span>
+          <b>{formatAmount(location.rate4w)}</b>
+          <small>/hr</small>
+        </li>
+        <li>
+          <i className="fa-solid fa-motorcycle" aria-hidden="true"></i>
+          <span>2-wheeler</span>
+          <b>{formatAmount(location.rate2w)}</b>
+          <small>/hr</small>
+        </li>
+      </ul>
+      {location.is24x7 && <span className="pl-tag">Open 24/7</span>}
+
+      {state === "unset" ? (
+        <p className="pl-unset">{STATE_LABEL.unset}</p>
+      ) : (
+        <div
+          className="pl-bar"
+          role="img"
+          aria-label={`${availability.text} right now`}
+        >
+          <div style={{ width: `${availability.percentUsed}%` }}></div>
+        </div>
+      )}
+
+      <div className="pl-actions">
+        <button
+          type="button"
+          className={`pl-cta ${cta.kind}`}
+          onClick={() => onBook(location)}
+        >
+          {cta.label}
+        </button>
+        <Link href={`/parking/${location.id}`} className="pl-more">
+          Details
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+// Choosing a time happens right here on the list, in a panel over the page,
+// so the visitor never has to go through the details page to book.
+function BookingPanel({ location, returnTo, onClose }) {
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    function onKey(e) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+
+  return (
+    <div className="pl-overlay" onClick={onClose}>
+      <div
+        className="pl-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pl-panel-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="pl-panel-head">
+          <div>
+            <h2 id="pl-panel-title">{location.name}</h2>
+            <p className="pl-addr">{formatAddress(location)}</p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            className="pl-close"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <BookingQuote
+          locationId={location.id}
+          availability={availabilityOf(location)}
+          returnTo={returnTo}
+          heading="Choose your time"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -75,6 +160,8 @@ function ParkingBrowser() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
+  const bookId = searchParams.get("book");
+  const { user, loading: authLoading } = useAuth();
 
   const [input, setInput] = useState(urlQuery);
   const [query, setQuery] = useState(urlQuery.trim());
@@ -110,6 +197,37 @@ function ParkingBrowser() {
     search: query,
     limit: RESULT_LIMIT,
   });
+
+  const listUrl = useCallback(
+    (book) => {
+      const params = new URLSearchParams();
+      if (query) params.set("q", query);
+      if (book) params.set("book", book);
+      const qs = params.toString();
+      return qs ? `/parking?${qs}` : "/parking";
+    },
+    [query]
+  );
+
+  // "Book a slot": logged in -> open the time picker here. Logged out -> log
+  // in, then come straight back to this list with the picker open.
+  function handleBook(location) {
+    if (authLoading) return;
+    if (!user) {
+      router.push(
+        `/login?next=${encodeURIComponent(listUrl(location.id))}`
+      );
+      return;
+    }
+    router.replace(listUrl(location.id), { scroll: false });
+  }
+
+  const closePanel = useCallback(() => {
+    router.replace(listUrl(null), { scroll: false });
+  }, [router, listUrl]);
+
+  const bookLocation =
+    bookId && data ? data.find((l) => l.id === bookId) ?? null : null;
 
   function submitNow(e) {
     e.preventDefault();
@@ -160,11 +278,15 @@ function ParkingBrowser() {
   } else if (data) {
     content = (
       <>
-        <div className="parking-grid">
+        <ul className="pl-list">
           {data.map((location) => (
-            <ParkingCard key={location.id} location={location} />
+            <ParkingCard
+              key={location.id}
+              location={location}
+              onBook={handleBook}
+            />
           ))}
-        </div>
+        </ul>
         {data.length >= RESULT_LIMIT && (
           <p className="parking-note">
             Showing the first {RESULT_LIMIT} locations. Use search to narrow the
@@ -215,6 +337,13 @@ function ParkingBrowser() {
 
         {content}
       </div>
+      {bookLocation && (
+        <BookingPanel
+          location={bookLocation}
+          returnTo={listUrl(bookLocation.id)}
+          onClose={closePanel}
+        />
+      )}
     </main>
   );
 }

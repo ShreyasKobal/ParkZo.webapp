@@ -7,6 +7,8 @@ import {
   formatAmount,
   formatDuration,
   getAccessToken,
+  listCta,
+  loggedOutAction,
   quoteErrorMessage,
   requestQuote,
   todayIst,
@@ -138,4 +140,32 @@ test("formatAmount: Indian rupee format", () => {
   assert.equal(formatAmount(80), "₹80");
   assert.equal(formatAmount(62.5), "₹62.50");
   assert.equal(formatAmount(125000), "₹1,25,000");
+});
+
+test("loggedOutAction: no login button when the car park is full", () => {
+  const a = loggedOutAction("full", 0);
+  assert.equal(a.kind, "full");
+  assert.equal(a.label, null);
+  assert.match(a.note, /full right now/);
+});
+
+test("loggedOutAction: few spots left asks to book quickly", () => {
+  assert.deepEqual(loggedOutAction("limited", 1), {
+    kind: "hurry",
+    label: "Log in to book quickly",
+    note: "Only 1 spot left right now.",
+  });
+  assert.equal(loggedOutAction("limited", 2).note, "Only 2 spots left right now.");
+});
+
+test("loggedOutAction: plenty of spots or unknown shows the normal button", () => {
+  assert.equal(loggedOutAction("available", 8).label, "Log in to book");
+  assert.equal(loggedOutAction("unset", 0).label, "Log in to book");
+});
+
+test("listCta: Book a slot, Book quickly, or Check a later time when full", () => {
+  assert.deepEqual(listCta("available"), { kind: "book", label: "Book a slot" });
+  assert.deepEqual(listCta("unset"), { kind: "book", label: "Book a slot" });
+  assert.deepEqual(listCta("limited"), { kind: "hurry", label: "Book quickly" });
+  assert.deepEqual(listCta("full"), { kind: "later", label: "Check a later time" });
 });
